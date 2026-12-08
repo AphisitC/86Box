@@ -1,13 +1,4 @@
-#ifdef USE_SDL2_LIB
-#include <SDL.h>
-#include <SDL_messagebox.h>
-#define SDL_Mutex SDL_mutex
-#define SDL_GetWindowSizeInPixels SDL_GL_GetDrawableSize
-#define SDL_GetCurrentThreadID SDL_ThreadID
-#else
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_messagebox.h>
-#endif
+#include "sdl_compat.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -32,6 +23,9 @@
 #include "sdl_render.h"
 #include "sdl_osd.h"
 #include "sdl_shader.h"
+#ifdef USE_SDL_IMGUI_UI
+#    include "sdl_ui.h"
+#endif
 #include "cpu.h"
 
 #define RENDERER_FULL_SCREEN 1
@@ -95,11 +89,7 @@ sdl_get_output_size(int *w, int *h)
 #ifdef USE_SDL_SHADER_PIPELINE
     SDL_GetWindowSizeInPixels(sdl_win, w, h);
 #else
-#ifdef USE_SDL2_LIB
-    if (sdl_render && SDL_GetRendererOutputSize(sdl_render, w, h) == 0)
-#else
     if (sdl_render && SDL_GetCurrentRenderOutputSize(sdl_render, w, h))
-#endif
         return;
     SDL_GetWindowSize(sdl_win, w, h);
 #endif
@@ -218,30 +208,56 @@ sdl_blit_shim(int x, int y, int w, int h, int monitor_index)
 
 void ui_window_title_real(void);
 
-void
-#ifdef USE_SDL2_LIB
-sdl_real_blit(SDL_Rect *r_src)
-#else
-sdl_real_blit(SDL_FRect *r_src)
-#endif
+/* Height in output pixels of the bars below the emulator image. */
+static int
+sdl_ui_reserved_height(int output_h)
 {
-#ifdef USE_SDL2_LIB
-    SDL_Rect  r_dst;
+#ifdef USE_SDL_IMGUI_UI
+    const int bar_h = sdl_fs ? 0 : sdl_ui_status_bar_height();
+    int       win_w = 0;
+    int       win_h = 0;
+    int       bar_px;
+
+    if (bar_h == 0)
+        return 0;
+
+    /* The bar is sized in window coordinates; the output may be denser. */
+    SDL_GetWindowSize(sdl_win, &win_w, &win_h);
+    bar_px = (win_h > 0) ? (int) lround((double) bar_h * output_h / win_h) : bar_h;
+
+    return (bar_px < output_h) ? bar_px : 0;
 #else
-    SDL_FRect r_dst;
+    (void) output_h;
+    return 0;
 #endif
+}
+
+/* Draw the UI and the OSD over the emulator image. The OSD gets the whole
+   output, bars included. */
+static void
+sdl_present_overlays(int image_w, int image_h, int bar_px)
+{
+#ifdef USE_SDL_IMGUI_UI
+    sdl_ui_present();
+#endif
+    osd_present(image_w, image_h + bar_px);
+}
+
+void
+sdl_real_blit(SDLCompat_RenderRect *r_src)
+{
+    SDLCompat_RenderRect r_dst;
     int      winx;
     int      winy;
+    int      bar_px;
 
     sdl_get_output_size(&winx, &winy);
+    bar_px = sdl_ui_reserved_height(winy);
 
     r_dst   = *r_src;
     r_dst.x = r_dst.y = 0;
 
     if (sdl_fs) {
-#ifdef USE_SDL2_LIB
-        sdl_stretch(&r_dst.w, &r_dst.h, &r_dst.x, &r_dst.y);
-#else
         SDL_Rect r_dsti;
         r_dsti.x = r_dst.x;
         r_dsti.y = r_dst.y;
@@ -252,41 +268,36 @@ sdl_real_blit(SDL_FRect *r_src)
         r_dst.y = r_dsti.y;
         r_dst.w = r_dsti.w;
         r_dst.h = r_dsti.h;
-#endif
     } else {
         r_dst.w *= ((float) winx / (float) r_dst.w);
-        r_dst.h *= ((float) winy / (float) r_dst.h);
+        r_dst.h *= ((float) (winy - bar_px) / (float) r_dst.h);
     }
 
 #ifdef USE_SDL_SHADER_PIPELINE
+    if (!sdl_shader_active())
+        return;
     sdl_shader_blit(sdl_win, pixeldata, r_src->w, r_src->h,
                     r_dst.x, r_dst.y, r_dst.w, r_dst.h);
+
+    /* Overlays are drawn crisp on top of the shaded image, in the default
+       framebuffer at full window resolution. */
+    sdl_present_overlays(r_dst.w, r_dst.h, bar_px);
+
+    sdl_shader_swap(sdl_win);
 #else
-#ifdef USE_SDL2_LIB
-    SDL_Rect src_rect = { 0, 0, r_src->w, r_src->h };
-#else
-    SDL_FRect src_rect = { 0, 0, r_src->w, r_src->h };
-    SDL_Rect src_recti = { 0, 0, r_src->w, r_src->h };
-#endif
+    SDLCompat_RenderRect src_rect  = { 0, 0, r_src->w, r_src->h };
+    SDL_Rect             src_recti = { 0, 0, r_src->w, r_src->h };
 
     if (sdl_render == NULL || sdl_tex == NULL)
         return;
-#ifdef USE_SDL2_LIB
-    if (SDL_UpdateTexture(sdl_tex, &src_rect, pixeldata, 2048 * (int) sizeof(uint32_t)) < 0)
-#else
-    if (!SDL_UpdateTexture(sdl_tex, &src_recti, pixeldata, 2048 * (int) sizeof(uint32_t)))
-#endif
+    if (!SDLCompat_UpdateTexture(sdl_tex, &src_recti, pixeldata, 2048 * (int) sizeof(uint32_t)))
         return;
 
     SDL_SetRenderDrawColor(sdl_render, 0, 0, 0, 255);
     SDL_RenderClear(sdl_render);
-#ifdef USE_SDL2_LIB
-    SDL_RenderCopy(sdl_render, sdl_tex, &src_rect, &r_dst);
-#else
-    SDL_RenderTexture(sdl_render, sdl_tex, &src_rect, &r_dst);
-#endif
+    SDLCompat_RenderTexture(sdl_render, sdl_tex, &src_rect, &r_dst);
 
-    osd_present(r_dst.w, r_dst.h);
+    sdl_present_overlays(r_dst.w, r_dst.h, bar_px);
 
     SDL_RenderPresent(sdl_render);
 #endif
@@ -295,11 +306,7 @@ sdl_real_blit(SDL_FRect *r_src)
 void
 sdl_blit(int x, int y, int w, int h)
 {
-#ifdef USE_SDL2_LIB
-    SDL_Rect r_src;
-#else
-    SDL_FRect r_src;
-#endif
+    SDLCompat_RenderRect r_src;
 
     if (sdl_blit_invalid(x, y, w, h)) {
         r_src.x = x;
@@ -328,6 +335,70 @@ sdl_blit(int x, int y, int w, int h)
     sdl_real_blit(&r_src);
     SDL_UnlockMutex(sdl_mutex);
 }
+
+#ifdef USE_SDL_IMGUI_UI
+/* Present the UI with no guest frame to draw under it, as before the first
+   one arrives: an empty background. */
+static void
+sdl_present_empty(void)
+{
+    int winx;
+    int winy;
+    int bar_px;
+
+    sdl_get_output_size(&winx, &winy);
+    bar_px = sdl_ui_reserved_height(winy);
+
+#    ifdef USE_SDL_SHADER_PIPELINE
+    if (!sdl_shader_active())
+        return;
+    sdl_shader_clear(sdl_win);
+    sdl_present_overlays(winx, winy - bar_px, bar_px);
+    sdl_shader_swap(sdl_win);
+#    else
+    if (sdl_render == NULL)
+        return;
+
+    SDL_SetRenderDrawColor(sdl_render, 0, 0, 0, 255);
+    SDL_RenderClear(sdl_render);
+    sdl_present_overlays(winx, winy - bar_px, bar_px);
+    SDL_RenderPresent(sdl_render);
+#    endif
+}
+
+/* Present again without a new guest frame, so the UI stays current while the
+   machine is paused, including before its first frame: the last frame if
+   there is one, otherwise an empty background. Event thread only. */
+void
+sdl_redraw(int x, int y, int w, int h)
+{
+    SDLCompat_RenderRect r_src;
+
+    if (!sdl_enabled)
+        return;
+
+    SDL_LockMutex(sdl_mutex);
+
+    /* The window gets its size, bars included, from the first resize. */
+    if (resize_pending) {
+        if (!video_fullscreen)
+            sdl_resize(resize_w, resize_h);
+        resize_pending = 0;
+    }
+
+    if (sdl_blit_invalid(x, y, w, h)) {
+        sdl_present_empty();
+    } else {
+        r_src.x = x;
+        r_src.y = y;
+        r_src.w = w;
+        r_src.h = h;
+        sdl_real_blit(&r_src);
+    }
+
+    SDL_UnlockMutex(sdl_mutex);
+}
+#endif
 
 static void
 sdl_destroy_window(void)
@@ -370,6 +441,9 @@ sdl_close(void)
     /* Unregister our renderer! */
     video_setblit(NULL);
 
+#ifdef USE_SDL_IMGUI_UI
+    sdl_ui_deinit();
+#endif
     osd_deinit();
 
     if (sdl_enabled)
@@ -410,22 +484,6 @@ sdl_enable(int enable)
     SDL_UnlockMutex(sdl_mutex);
 }
 
-static void
-sdl_select_best_hw_driver(void)
-{
-#ifdef USE_SDL2_LIB
-    SDL_RendererInfo renderInfo;
-
-    for (int i = 0; i < SDL_GetNumRenderDrivers(); ++i) {
-        SDL_GetRenderDriverInfo(i, &renderInfo);
-        if (renderInfo.flags & SDL_RENDERER_ACCELERATED) {
-            SDL_SetHint(SDL_HINT_RENDER_DRIVER, renderInfo.name);
-            return;
-        }
-    }
-#endif
-}
-
 void
 sdl_reinit_texture(void)
 {
@@ -433,19 +491,14 @@ sdl_reinit_texture(void)
     if (pixeldata == NULL)
         return;
 
+#ifdef USE_SDL_IMGUI_UI
+    sdl_ui_deinit();
+#endif
     osd_deinit();
 
     sdl_destroy_texture();
 
-#ifdef USE_SDL2_LIB
-    sdl_render = SDL_CreateRenderer(sdl_win, -1, SDL_RENDERER_ACCELERATED);
-    if (sdl_render == NULL) {
-        SDL_SetHint(SDL_HINT_RENDER_DRIVER, "");
-        sdl_render = SDL_CreateRenderer(sdl_win, -1, SDL_RENDERER_SOFTWARE);
-    }
-#else
-    sdl_render = SDL_CreateRenderer(sdl_win, NULL);
-#endif
+    sdl_render = SDLCompat_CreateRenderer(sdl_win);
 
     if (sdl_render == NULL)
         return;
@@ -457,13 +510,12 @@ sdl_reinit_texture(void)
         return;
     }
 
-#ifdef USE_SDL2_LIB
-#else
-    SDL_SetTextureBlendMode(sdl_tex, SDL_BLENDMODE_NONE);
-    SDL_SetTextureScaleMode(sdl_tex, video_filter_method ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
-#endif
+    SDLCompat_SetupTexture(sdl_tex, video_filter_method);
 
     osd_init();
+#    ifdef USE_SDL_IMGUI_UI
+    sdl_ui_init();
+#    endif
 #endif
 }
 
@@ -471,26 +523,21 @@ void
 sdl_set_fs(int fs)
 {
     SDL_LockMutex(sdl_mutex);
-#ifdef USE_SDL2_LIB
-#   ifdef USE_SDL_SHADER_PIPELINE
-    SDL_SetWindowFullscreen(sdl_win, fs ? SDL_WINDOW_FULLSCREEN : 0);
-#   else
-    SDL_SetWindowFullscreen(sdl_win, fs ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-#   endif
+#ifdef USE_SDL_SHADER_PIPELINE
+    SDLCompat_SetWindowFullscreen(sdl_win, fs, true);
 #else
-    SDL_SetWindowFullscreen(sdl_win, fs);
+    SDLCompat_SetWindowFullscreen(sdl_win, fs, false);
 #endif
 
     if (fs) {
-#ifdef USE_SDL2_LIB
-        SDL_SetRelativeMouseMode(SDL_TRUE);
-#else
         SDL_SetWindowRelativeMouseMode(sdl_win, true);
-#endif
         mouse_capture = 1;
     }
 
     sdl_fs = fs;
+#ifdef USE_SDL_IMGUI_UI
+    sdl_ui_set_fullscreen(fs);
+#endif
 
     if (fs)
         sdl_flags |= RENDERER_FULL_SCREEN;
@@ -519,6 +566,10 @@ sdl_resize(int x, int y)
 
     ww = x;
     wh = y;
+#ifdef USE_SDL_IMGUI_UI
+    /* Room for the status bar below the emulator image. */
+    wh += sdl_ui_status_bar_height();
+#endif
 
     cur_w = x;
     cur_h = y;
@@ -541,9 +592,7 @@ sdl_reload(void)
     if (sdl_flags & RENDERER_HARDWARE) {
         SDL_LockMutex(sdl_mutex);
 
-#ifdef USE_SDL2_LIB
-        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, video_filter_method ? "1" : "0");
-#endif
+        SDLCompat_SetRenderScaleHint(video_filter_method);
         sdl_reinit_texture();
 
         SDL_UnlockMutex(sdl_mutex);
@@ -556,14 +605,32 @@ plat_vidapi(UNUSED(const char *api))
     return 0;
 }
 
+#ifdef USE_SDL_IMGUI_UI
+/* As the Qt frontend: the VM's name, without a stray closing quote. */
+static void
+sdl_set_qt_title(void)
+{
+    char   name[sizeof(vm_name)];
+    char   title[sizeof(vm_name) + 64];
+    size_t len;
+
+    snprintf(name, sizeof(name), "%s", vm_name);
+    len = strlen(name);
+    if ((len > 0) && ((name[len - 1] == '"') || (name[len - 1] == '\'')))
+        name[len - 1] = '\0';
+
+    snprintf(title, sizeof(title), "%s - %s %s", name, EMU_NAME, EMU_VERSION_FULL);
+    SDL_SetWindowTitle(sdl_win, title);
+}
+#endif
+
 static int
 sdl_init_common(int flags)
 {
-#ifdef USE_SDL2_LIB
-    SDL_version ver;
-#else
-    int ver;
-#endif
+    int         ver_major;
+    int         ver_minor;
+    int         ver_patch;
+    int         use_window_pos;
     Uint32      window_flags = (vid_resize & 1 ? SDL_WINDOW_RESIZABLE : 0);
 
 #ifdef USE_SDL_SHADER_PIPELINE
@@ -571,20 +638,11 @@ sdl_init_common(int flags)
 #endif
 
     /* Get and log the version of the DLL we are using. */
-#ifdef USE_SDL2_LIB
-    SDL_GetVersion(&ver);
-    fprintf(stderr, "SDL: version %d.%d.%d\n", ver.major, ver.minor, ver.patch);
-#else
-    ver = SDL_GetVersion();
-    fprintf(stderr, "SDL: version %d.%d.%d\n", SDL_VERSIONNUM_MAJOR(ver), SDL_VERSIONNUM_MINOR(ver), SDL_VERSIONNUM_MICRO(ver));
-#endif
+    SDLCompat_GetVersion(&ver_major, &ver_minor, &ver_patch);
+    fprintf(stderr, "SDL: version %d.%d.%d\n", ver_major, ver_minor, ver_patch);
 
     /* Initialize the SDL system. */
-#ifdef USE_SDL2_LIB
-    if (SDL_Init(SDL_INIT_VIDEO) < 0) {
-#else
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-#endif
+    if (!SDLCompat_Init(SDL_INIT_VIDEO)) {
         fprintf(stderr, "SDL: initialization failed (%s)\n", SDL_GetError());
         return (0);
     }
@@ -596,21 +654,22 @@ sdl_init_common(int flags)
     if (flags & RENDERER_HARDWARE) {
 #ifdef USE_SDL_SHADER_PIPELINE
         if (flags & RENDERER_OPENGL) {
-#ifdef USE_SDL2_LIB
-            SDL_SetHint(SDL_HINT_RENDER_DRIVER, "OpenGL");
-#else
-            SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl");
-#endif
+            SDL_SetHint(SDL_HINT_RENDER_DRIVER, SDL_COMPAT_RENDER_DRIVER_OPENGL);
         } else
 #endif
-            sdl_select_best_hw_driver();
+            SDLCompat_SelectBestHWDriver();
     }
 
+    /* Wayland doesn't let clients place their windows. */
+    use_window_pos = (strncasecmp(SDL_GetCurrentVideoDriver(), "wayland", 7) != 0) && window_remember;
+
     sdl_mutex = SDL_CreateMutex();
-#ifdef USE_SDL2_LIB
-    sdl_win   = SDL_CreateWindow("86Box", strncasecmp(SDL_GetCurrentVideoDriver(), "wayland", 7) != 0 && window_remember ? window_x : SDL_WINDOWPOS_CENTERED, strncasecmp(SDL_GetCurrentVideoDriver(), "wayland", 7) != 0 && window_remember ? window_y : SDL_WINDOWPOS_CENTERED, scrnsz_x, scrnsz_y, window_flags);
-#else
-    sdl_win   = SDL_CreateWindow("86Box", scrnsz_x, scrnsz_y, window_flags);
+    sdl_win   = SDLCompat_CreateWindow("86Box",
+                                         use_window_pos ? window_x : SDL_WINDOWPOS_CENTERED,
+                                         use_window_pos ? window_y : SDL_WINDOWPOS_CENTERED,
+                                         scrnsz_x, scrnsz_y, window_flags);
+#ifdef USE_SDL_IMGUI_UI
+    sdl_set_qt_title();
 #endif
     sdl_set_fs(video_fullscreen);
     if (!(video_fullscreen & 1)) {
@@ -623,9 +682,10 @@ sdl_init_common(int flags)
         SDL_SetWindowSize(sdl_win, window_w, window_h);
     }
 
-#ifndef USE_SDL2_LIB
-    SDL_SetWindowPosition(sdl_win, strncasecmp(SDL_GetCurrentVideoDriver(), "wayland", 7) != 0 && window_remember ? window_x : SDL_WINDOWPOS_CENTERED, strncasecmp(SDL_GetCurrentVideoDriver(), "wayland", 7) != 0 && window_remember ? window_y : SDL_WINDOWPOS_CENTERED);
-#endif
+    /* No-op on SDL2, which placed the window when creating it. */
+    SDLCompat_PlaceWindow(sdl_win,
+                            use_window_pos ? window_x : SDL_WINDOWPOS_CENTERED,
+                            use_window_pos ? window_y : SDL_WINDOWPOS_CENTERED);
 
 #ifdef USE_SDL_SHADER_PIPELINE
     {
@@ -639,6 +699,9 @@ sdl_init_common(int flags)
 #endif
 
     osd_init();
+#ifdef USE_SDL_IMGUI_UI
+    sdl_ui_init();
+#endif
 
     /* Make sure we get a clean exit. */
     atexit(sdl_close);
@@ -682,11 +745,7 @@ void
 plat_mouse_capture(int on)
 {
     SDL_LockMutex(sdl_mutex);
-#ifdef USE_SDL2_LIB
-    SDL_SetRelativeMouseMode((SDL_bool) on);
-#else
     SDL_SetWindowRelativeMouseMode(sdl_win, on);
-#endif
 
     mouse_capture = on;
     SDL_UnlockMutex(sdl_mutex);
@@ -744,11 +803,7 @@ ui_window_title_real(void)
     SDL_SetWindowTitle(sdl_win, sdl_win_title);
     title_set = 0;
 }
-#ifdef USE_SDL2_LIB
-extern SDL_threadID eventthread;
-#else
 extern SDL_ThreadID eventthread;
-#endif
 
 /* Only activate threading path on macOS, otherwise it will softlock Xorg.
    Wayland doesn't seem to have this issue. */
@@ -757,19 +812,27 @@ ui_window_title(char *str)
 {
     if (!str)
         return sdl_win_title;
-#ifdef __APPLE__
+#ifdef USE_SDL_IMGUI_UI
+    /* Provisional: the UI shows what the title used to in its status bar,
+       and the title stays as set by sdl_set_qt_title(). */
+    memset(sdl_win_title, 0, sizeof(sdl_win_title));
+    strncpy(sdl_win_title, str, sizeof(sdl_win_title) - 1);
+    sdl_ui_set_status_text(sdl_win_title);
+#else
+#    ifdef __APPLE__
     if (eventthread == SDL_GetCurrentThreadID())
-#endif
+#    endif
     {
         memset(sdl_win_title, 0, sizeof(sdl_win_title));
         strncpy(sdl_win_title, str, sizeof(sdl_win_title) - 1);
         ui_window_title_real();
         return str;
     }
-#ifdef __APPLE__
+#    ifdef __APPLE__
     memset(sdl_win_title, 0, sizeof(sdl_win_title));
     strncpy(sdl_win_title, str, sizeof(sdl_win_title) - 1);
     title_set = 1;
+#    endif
 #endif
     return str;
 }

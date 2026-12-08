@@ -169,6 +169,7 @@ ps2_write(void *priv)
 
     val = dev->port->dat;
 
+    dev->port->out_new = -1;
     kbc_at_dev_queue_reset(dev, 1);
 
     if (dev->mode & MODE_ECHO)
@@ -318,6 +319,8 @@ ps2_write(void *priv)
                 kbc_at_dev_queue_add(dev, 0xfe, 0);
         }
     }
+
+    mouse_clear_coords();
 
     if (dev->flags & FLAG_INTELLI) {
         for (temp = 0; temp < 5; temp++)
