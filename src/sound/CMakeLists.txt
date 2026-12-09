@@ -87,7 +87,7 @@ add_library(snd OBJECT
     snd_ymz263b.c
     snd_optimc.c
     snd_opl_esfm.c
-    snd_fm_worker.c
+    snd_worker.c
     snd_pc98_opn.cpp
     snd_pc98_26k.c
     snd_pc98_86.c
@@ -277,6 +277,9 @@ target_link_libraries(86Box esfmu)
 
 add_subdirectory(ymfm)
 target_link_libraries(86Box ymfm)
+
+add_subdirectory(saasound)
+target_link_libraries(86Box saasound)
 
 target_sources(snd PRIVATE midi_opl4.c midi_opl4_yrw801.c)
 

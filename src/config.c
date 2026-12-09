@@ -961,6 +961,9 @@ load_input_devices(void)
             keyboard_type = KEYBOARD_TYPE_PC_XT;
     }
 
+    p = ini_section_get_string(cat, "keyboard_repeat", NULL);
+    keyboard_repeat_mode = ((p != NULL) && !strcmp(p, "host")) ? KEYBOARD_REPEAT_HOST : KEYBOARD_REPEAT_EMULATED;
+
     p = ini_section_get_string(cat, "mouse_type", NULL);
     if (p != NULL) {
         mouse_type = mouse_get_from_internal_name(p);
@@ -1182,6 +1185,9 @@ load_sound(void)
     } else {
         fm_driver = FM_DRV_NUKED;
     }
+
+    p          = ini_section_get_string(cat, "cms_driver", "saasound");
+    cms_legacy = !strcmp(p, "legacy");
 
     memset(sound_input_dev_name, '\0', sizeof(sound_input_dev_name));
     p = ini_section_get_string(cat, "sound_input_dev_name", "");
@@ -4143,6 +4149,11 @@ save_input_devices(void)
 
     ini_section_set_string(cat, "keyboard_type", keyboard_get_internal_name(keyboard_type));
 
+    if (keyboard_repeat_mode == KEYBOARD_REPEAT_HOST)
+        ini_section_set_string(cat, "keyboard_repeat", "host");
+    else
+        ini_section_delete_var(cat, "keyboard_repeat");
+
     ini_section_set_string(cat, "mouse_type", mouse_get_internal_name(mouse_type));
 
     ini_section_set_string(cat, "tablet_type", tablet_get_internal_name(tablet_type));
@@ -4287,6 +4298,11 @@ save_sound(void)
         ini_section_delete_var(cat, "fm_driver");
     else
         ini_section_set_string(cat, "fm_driver", "ymfm");
+
+    if (cms_legacy)
+        ini_section_set_string(cat, "cms_driver", "legacy");
+    else
+        ini_section_delete_var(cat, "cms_driver");
 
     /* These were moved to the global configuration. */
     ini_section_delete_var(cat, "sound_backend");

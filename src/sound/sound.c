@@ -68,6 +68,7 @@ int  music_pos_global                   = 0;
 int  ym2151_pos_global                  = 0;
 int  wavetable_pos_global               = 0;
 int  sound_gain                         = 0;
+int  cms_legacy                         = 0;
 char sound_output_device[512]           = { 0 };
 
 static void sound_stream_load_gains(void);
@@ -282,6 +283,7 @@ static const SOUND_CARD sound_cards[] = {
     { &ymf718_device                },
     { &ymf719_device                },
     /* C-BUS */
+    { &sb_16_ct2720_device           },
     { &pc98_26k_device              },
     { &pc98_86_device               },
     { &pc98_speakboard_device       },

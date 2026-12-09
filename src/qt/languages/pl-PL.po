@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"PO-Revision-Date: 2026-12-06 01:10+0000\n"
+"PO-Revision-Date: 2026-12-06 11:41+0000\n"
 "Last-Translator: ciapciong <thepatryczek12@gmail.com>\n"
 "Language-Team: Polish <https://weblate.86box.net/projects/86box/86box/pl/>\n"
 "Language: pl-PL\n"
@@ -97,32 +97,8 @@ msgstr "Współ&czynnik skalowania okna"
 msgid "&0.5x"
 msgstr "&0,5x"
 
-msgid "&1x"
-msgstr "&1x"
-
 msgid "1.&5x"
 msgstr "1,&5x"
-
-msgid "&2x"
-msgstr "&2x"
-
-msgid "&3x"
-msgstr "&3x"
-
-msgid "&4x"
-msgstr "&4x"
-
-msgid "&5x"
-msgstr "&5x"
-
-msgid "&6x"
-msgstr "&6x"
-
-msgid "&7x"
-msgstr "&7x"
-
-msgid "&8x"
-msgstr "&8x"
 
 msgid "Fi&lter method"
 msgstr "Metoda filtrowania"
@@ -229,6 +205,21 @@ msgstr ""
 "wysyłałby go modulator RF zgodny z regionalnym standardem, gdy nie są "
 "ustawione żadne stacje telewizyjne."
 
+msgid "Aspect ratio:"
+msgstr ""
+
+msgid "How pictures from images, video files and streams are fitted into the 4:3 video frame."
+msgstr ""
+
+msgid "Letterbox"
+msgstr ""
+
+msgid "Stretch to 4:3"
+msgstr ""
+
+msgid "Stretch to 16:9 with letterbox"
+msgstr ""
+
 msgid "Image file:"
 msgstr "Plik obrazu:"
 
@@ -279,6 +270,9 @@ msgstr "Pliki wideo"
 msgid "Channel %1"
 msgstr "Kanał %1"
 
+msgid "Cable %1"
+msgstr ""
+
 msgid "TV Stations"
 msgstr "Stacje TV"
 
@@ -312,6 +306,9 @@ msgstr "Wybierz plik wideo"
 
 msgid "Two stations are on %1. Give each station its own channel."
 msgstr "Dwie stacje znajdują się na %1. Przypisz każdej stacji osobny kanał."
+
+msgid "%1 and %2 are on the same frequency. Give each station its own frequency."
+msgstr ""
 
 msgid "The station on %1 has nothing to broadcast. Choose its file, stream or image."
 msgstr ""
@@ -682,6 +679,15 @@ msgstr "Voodoo:"
 msgid "Keyboard:"
 msgstr "Klawiatura:"
 
+msgid "Key repeat:"
+msgstr ""
+
+msgid "Whether held keys repeat as the emulated keyboard repeats them, on emulated time, or as the host's key repeat sends them."
+msgstr ""
+
+msgid "Emulated keyboard"
+msgstr ""
+
 msgid "Keyboard"
 msgstr "Klawiatura"
 
@@ -796,8 +802,8 @@ msgstr "Sygnał testowy"
 msgid "Audio or video file"
 msgstr "Plik audio lub wideo"
 
-msgid "Stream URL (http://, https://, rtp://...)"
-msgstr "Strumień sieciowy (http://, https://, rtp://...)"
+msgid "Stream URL (http://, https://, rtp://…)"
+msgstr "Strumień sieciowy (http://, https://, rtp://…)"
 
 msgid "Audio of the video input set in the display settings"
 msgstr "Dźwięk z wejścia wideo ustawione w ustawieniach ekranu"
@@ -1340,8 +1346,14 @@ msgstr "Inne urządzenia"
 msgid "Click to capture mouse"
 msgstr "Kliknij, by przechwycić mysz"
 
+msgid "Click to capture input"
+msgstr ""
+
 msgid "Press %1 to release mouse"
 msgstr "Naciśnij %1, by wypuścić mysz"
+
+msgid "Press %1 to release input"
+msgstr ""
 
 msgid "Press %1 or middle button to release mouse"
 msgstr "Naciśnij %1 lub środkowy przycisk, by wypuścić mysz"
@@ -4907,13 +4919,13 @@ msgstr ""
 "i zostały wypełnione)."
 
 msgid "Enter hex bytes in pairs, e.g. \"8B 44 24 08\"."
-msgstr ""
+msgstr "Wprowadź bajty hex parami, np. „8B 44 24 08”."
 
 msgid "\"%1\" is not made of hex bytes."
-msgstr ""
+msgstr "Ciąg „%1” nie składa się z bajtów hex."
 
 msgid "Enter a hex value from 0 to %1."
-msgstr ""
+msgstr "Wprowadź wartość hex z zakresu od 0 do %1."
 
 msgid "The value is too large for %1 bytes."
 msgstr ""
@@ -5154,12 +5166,6 @@ msgstr "Niestandardowy rozmiar:"
 
 msgid "None (blank)"
 msgstr "Brak (pusta)"
-
-msgid "FAT16"
-msgstr "FAT16"
-
-msgid "FAT32"
-msgstr "FAT32"
 
 msgid "Format:"
 msgstr "Format:"
@@ -5462,7 +5468,7 @@ msgid "Raise system suspend NMI when enabled"
 msgstr ""
 
 msgid "Plug and Play"
-msgstr ""
+msgstr "Plug and Play"
 
 msgid "Chipset register address (JP3)"
 msgstr ""
@@ -5977,7 +5983,7 @@ msgstr ""
 msgid "16-bit recording daughter card"
 msgstr ""
 
-msgid "IBM 5272 colour"
+msgid "IBM 5272 color"
 msgstr "Kolorowy IBM 5272"
 
 msgid "IBM 5151 monochrome"
@@ -6179,4 +6185,40 @@ msgid "A00 (Japanese)"
 msgstr ""
 
 msgid "A02 (European)"
+msgstr ""
+
+msgid "FM radio"
+msgstr ""
+
+msgid "Odd raster brightness (200-line mode)"
+msgstr ""
+
+msgid "Linear interpolation (200-line graphics)"
+msgstr ""
+
+msgid "0% (black)"
+msgstr ""
+
+msgid "OpenAL Soft on %1"
+msgstr ""
+
+msgid "Hardware Monitor"
+msgstr ""
+
+msgid "Generic"
+msgstr ""
+
+msgid "RS-MIDI Sound Module"
+msgstr ""
+
+msgid "Computer interface"
+msgstr ""
+
+msgid "Any bit rate"
+msgstr ""
+
+msgid "PC-1 (31250 bps, NEC PC-9800)"
+msgstr ""
+
+msgid "PC-2 (38400 bps, IBM PC/AT)"
 msgstr ""

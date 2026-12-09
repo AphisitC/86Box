@@ -2458,6 +2458,9 @@ dma_pc98_write(uint16_t addr, uint8_t val, void *priv)
     dma_write((addr >> 1) & 0x0f, val, priv);
 }
 
+static uint8_t dma_pc98_autoinc_mask[4];
+static uint8_t dma_pc98_ext_enable[4];
+
 void
 dma_init_pc98(void)
 {
@@ -2465,6 +2468,8 @@ dma_init_pc98(void)
     dma_ps2.is_ps2                 = 0;
     dma_eisa                       = 0;
     dma_sg_count_mask              = 0x0000fffe;
+    memset(dma_pc98_autoinc_mask, 0, sizeof(dma_pc98_autoinc_mask));
+    memset(dma_pc98_ext_enable, 0, sizeof(dma_pc98_ext_enable));
     dma_reset();
 
     /* VX-class machines latch all eight page bits, but normally mask A23-A20.
@@ -2476,11 +2481,18 @@ dma_init_pc98(void)
                       dma_pc98_write, NULL, NULL, NULL);
 }
 
+/* Replace the page bits (A16 and up) of both the base and current addresses
+ * with an already-combined page value. */
+void
+dma_set_page_address(int channel, uint32_t page_addr)
+{
+    dma[channel].ab = (dma[channel].ab & 0x0000ffffu) | page_addr;
+    dma[channel].ac = (dma[channel].ac & 0x0000ffffu) | page_addr;
+}
+
 /* PC-9801VM/VX port 29h extends the 8237 page register on 286-class
  * machines.  At a 64 KiB address wrap it can increment either nibble (or the
  * full byte) of the selected channel's page register. */
-static uint8_t dma_pc98_autoinc_mask[4];
-
 void
 dma_set_pc98_autoinc(uint8_t channel, uint8_t mode)
 {
@@ -2488,6 +2500,13 @@ dma_set_pc98_autoinc(uint8_t channel, uint8_t mode)
 
     if (channel < 4)
         dma_pc98_autoinc_mask[channel] = masks[mode & 3];
+}
+
+void
+dma_set_pc98_ext_ctrl(uint8_t channel, uint8_t enable)
+{
+    if (channel < 4)
+        dma_pc98_ext_enable[channel] = enable ? 1 : 0;
 }
 
 static void
@@ -2512,9 +2531,9 @@ dma_pc98_adjust_page(int channel, uint32_t old_ac)
     if (!wrapped)
         return;
 
-    page      = dev->page_l;
-    add       = (dev->mode & 0x20) ? 0xff : 0x01;
-    page      = (uint8_t) ((page & (uint8_t) ~mask) + ((page + add) & mask));
+    const uint8_t old_page = dev->page_l;
+    add                  = (dev->mode & 0x20) ? 0xff : 0x01;
+    page                 = (uint8_t) ((old_page & (uint8_t) ~mask) + ((old_page + add) & mask));
     dev->page = dev->page_l = page;
 
     /* The page register is an external latch.  Keep its complete read-back
@@ -2523,8 +2542,18 @@ dma_pc98_adjust_page(int channel, uint32_t old_ac)
      * first-byte corruption at every 64 KiB auto-increment boundary.  AB also
      * carries the page latch in 86Box's combined-address representation, so it
      * must follow the latch as well (notably for 8237 auto-init reloads). */
-    {
-        const uint32_t page_addr = (((uint32_t) page << 16) & dma_mask);
+    if (dma_pc98_ext_enable[channel]) {
+        if (mask == 0xff) {
+            if (!(dev->mode & 0x20) && (old_page == 0xff))
+                dev->page_h = (uint8_t) (dev->page_h + 1u);
+            else if ((dev->mode & 0x20) && (old_page == 0x00))
+                dev->page_h = (uint8_t) (dev->page_h - 1u);
+        }
+        const uint32_t page_addr = ((((uint32_t) dev->page_h << 24) | ((uint32_t) page << 16)) & dma_mask);
+        dev->ab                  = (dev->ab & 0x0000ffffu) | page_addr;
+        dev->ac                  = (dev->ac & 0x0000ffffu) | page_addr;
+    } else {
+        const uint32_t page_addr = ((((uint32_t) page << 16) & dma_mask) & 0x00ffffffu);
         dev->ab                  = (dev->ab & 0x0000ffffu) | page_addr;
         dev->ac                  = (dev->ac & 0x0000ffffu) | page_addr;
     }
@@ -2792,8 +2821,8 @@ dma_stop_check(int channel)
 
 static int dma_channel_read_only_legacy(int channel);
 static int dma_channel_advance_legacy(int channel);
-static int dma_channel_read_legacy(int channel);
-static int dma_channel_write_legacy(int channel, uint16_t val);
+static int dma_channel_read_legacy(int channel, int pc98_word);
+static int dma_channel_write_legacy(int channel, uint16_t val, int pc98_word);
 
 static void
 dma_pc98_bus_occupancy(int channel)
@@ -3066,8 +3095,8 @@ dma_channel_advance(int channel)
     return tc;
 }
 
-int
-dma_channel_read(int channel)
+static int
+dma_channel_read_ext(int channel, int pc98_word)
 {
     const dma_ctrl_t *ops;
     dma_t            *dma_c;
@@ -3081,7 +3110,7 @@ dma_channel_read(int channel)
         return ops->channel_read(channel, priv);
 
     if (!dma_xt8237_active())
-        return dma_channel_read_legacy(channel);
+        return dma_channel_read_legacy(channel, pc98_word);
 
     if ((channel < 0) || (channel > 3))
         return DMA_NODATA;
@@ -3102,6 +3131,8 @@ dma_channel_read(int channel)
 
     if (type == 0x00)
         temp = DMA_VERIFY;
+    else if (pc98_word)
+        temp = _dma_readw((dma_c->ac & 0xffff0000) | ((dma_c->ac << 1) & 0xffff), dma_c);
     else
         temp = _dma_read(dma_c->ac, dma_c);
 
@@ -3118,7 +3149,13 @@ dma_channel_read(int channel)
 }
 
 int
-dma_channel_write(int channel, uint16_t val)
+dma_channel_read(int channel)
+{
+    return dma_channel_read_ext(channel, 0);
+}
+
+static int
+dma_channel_write_ext(int channel, uint16_t val, int pc98_word)
 {
     const dma_ctrl_t *ops;
     dma_t            *dma_c;
@@ -3131,7 +3168,7 @@ dma_channel_write(int channel, uint16_t val)
         return ops->channel_write(channel, val, priv);
 
     if (!dma_xt8237_active())
-        return dma_channel_write_legacy(channel, val);
+        return dma_channel_write_legacy(channel, val, pc98_word);
 
     if ((channel < 0) || (channel > 3))
         return DMA_NODATA;
@@ -3146,8 +3183,12 @@ dma_channel_write(int channel, uint16_t val)
     dma_xt8237_begin_service(channel);
     dma_xt8237_charge_bus(channel);
 
-    if (type == 0x04)
-        _dma_write(dma_c->ac, val & 0xff, dma_c);
+    if (type == 0x04) {
+        if (pc98_word)
+            _dma_writew((dma_c->ac & 0xffff0000) | ((dma_c->ac << 1) & 0xffff), val, dma_c);
+        else
+            _dma_write(dma_c->ac, val & 0xff, dma_c);
+    }
 
     dma_xt8237_advance_address(channel);
     dma_stat_rq |= 1 << channel;
@@ -3158,6 +3199,12 @@ dma_channel_write(int channel, uint16_t val)
         dma_xt_refresh_reconcile();
 
     return tc ? DMA_OVER : 0;
+}
+
+int
+dma_channel_write(int channel, uint16_t val)
+{
+    return dma_channel_write_ext(channel, val, 0);
 }
 
 /* A 32-bit DMA slave on an EISA channel whose extended mode is 32-bit I/O
@@ -3397,7 +3444,7 @@ dma_channel_advance_legacy(int channel)
 }
 
 int
-dma_channel_read_legacy(int channel)
+dma_channel_read_legacy(int channel, int pc98_word)
 {
     dma_t   *dma_c = &dma[channel];
     uint16_t temp;
@@ -3434,7 +3481,12 @@ dma_channel_read_legacy(int channel)
         else
             dma_advance_n(dma_c, n);
     } else if (!dma_c->size) {
-        temp = _dma_read(dma_c->ac, dma_c);
+        if (pc98_word) {
+            const uint32_t addr = (dma_c->ac & 0xffff0000) | ((dma_c->ac << 1) & 0xffff);
+
+            temp = _dma_readw(addr, dma_c);
+        } else
+            temp = _dma_read(dma_c->ac, dma_c);
 
         if (dma_c->mode & 0x20) {
             if (dma_ps2.is_ps2)
@@ -3488,12 +3540,13 @@ dma_channel_read_legacy(int channel)
 }
 
 int
-dma_channel_write_legacy(int channel, uint16_t val)
+dma_channel_write_legacy(int channel, uint16_t val, int pc98_word)
 {
     dma_t *dma_c = &dma[channel];
     int    type;
     int    sg;
     int    tc = 0;
+    uint32_t old_ac;
 
     if (dma_group_disabled(channel))
         return (DMA_NODATA);
@@ -3507,6 +3560,7 @@ dma_channel_write_legacy(int channel, uint16_t val)
         return (DMA_NODATA);
     dma_sg_load(dma_c);
 
+    old_ac = dma_c->ac;
     if (dma_eisa) {
         /* See the read: the width, or less at the ends of a count by bytes. */
         int n = dma_xfer_bytes(dma_c);
@@ -3523,8 +3577,14 @@ dma_channel_write_legacy(int channel, uint16_t val)
         else
             dma_advance_n(dma_c, n);
     } else if (!dma_c->size) {
-        if (type == 0x04)
-            _dma_write(dma_c->ac, val & 0xff, dma_c);
+        if (type == 0x04) {
+            if (pc98_word) {
+                const uint32_t addr = (dma_c->ac & 0xffff0000) | ((dma_c->ac << 1) & 0xffff);
+
+                _dma_writew(addr, val, dma_c);
+            } else
+                _dma_write(dma_c->ac, val & 0xff, dma_c);
+        }
 
         if (dma_c->mode & 0x20) {
             if (dma_ps2.is_ps2)
@@ -3562,6 +3622,8 @@ dma_channel_write_legacy(int channel, uint16_t val)
         }
     }
 
+    dma_pc98_adjust_page(channel, old_ac);
+
     dma_stat_rq |= (1 << channel);
 
     dma_stat_adv_pend &= ~(1 << channel);
@@ -3578,6 +3640,27 @@ dma_channel_write_legacy(int channel, uint16_t val)
         return DMA_OVER;
 
     return 0;
+}
+
+/* Keep the 8237 address/count registers in words in this CT2720 mode.
+   Only the memory access is converted; masking, terminal count, auto-init
+   and PC-98 page carry still go through the ordinary byte-channel path. */
+int
+dma_channel_read_pc98_word(int channel)
+{
+    if (!IS_ARCH(machine, MACHINE_PC98) || ((channel != 0) && (channel != 3)))
+        return DMA_NODATA;
+
+    return dma_channel_read_ext(channel, 1);
+}
+
+int
+dma_channel_write_pc98_word(int channel, uint16_t val)
+{
+    if (!IS_ARCH(machine, MACHINE_PC98) || ((channel != 0) && (channel != 3)))
+        return DMA_NODATA;
+
+    return dma_channel_write_ext(channel, val, 1);
 }
 
 static void
