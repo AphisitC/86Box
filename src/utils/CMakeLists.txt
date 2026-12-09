@@ -42,7 +42,7 @@ if(LibArchive_ROOT)
 endif()
 pkg_check_modules(LIBARCHIVE REQUIRED IMPORTED_TARGET libarchive)
 target_link_libraries(utils PkgConfig::LIBARCHIVE)
-target_link_libraries(PCBox PkgConfig::LIBARCHIVE)
+target_link_libraries(86Box PkgConfig::LIBARCHIVE)
 # Names that macOS gives decomposed are composed again through CoreFoundation.
 if(APPLE)
     target_link_libraries(PCBox "-framework CoreFoundation")
@@ -53,14 +53,14 @@ if(NOT WIN32)
     find_package(Iconv)
     if(Iconv_FOUND)
         target_compile_definitions(utils PRIVATE USE_ICONV)
-        target_link_libraries(PCBox Iconv::Iconv)
+        target_link_libraries(86Box Iconv::Iconv)
     endif()
 endif()
 
 if(WIN32 AND STATIC_BUILD)
     # MSYS2
     target_compile_definitions(utils PRIVATE LIBARCHIVE_STATIC)
-    target_link_libraries(PCBox -static ${LIBARCHIVE_STATIC_LIBRARIES})
+    target_link_libraries(86Box -static ${LIBARCHIVE_STATIC_LIBRARIES})
 endif()
 
 add_library(mdsx_dll OBJECT
