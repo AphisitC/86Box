@@ -637,6 +637,12 @@ msgstr "ビデオカード:"
 msgid "Video #2:"
 msgstr "ビデオカード2:"
 
+msgid "Video #3:"
+msgstr "ビデオカード3:"
+
+msgid "Video #4:"
+msgstr "ビデオカード4:"
+
 msgid "Monitor"
 msgstr "モニター"
 
@@ -745,11 +751,20 @@ msgstr "FLOAT32サウンドを使用する"
 msgid "FM synth driver:"
 msgstr "FMシンセドライバー:"
 
+msgid "C/MS synth driver:"
+msgstr ""
+
 msgid "Nuked (more accurate)"
 msgstr "Nuked(高精度化)"
 
 msgid "YMFM (faster)"
 msgstr "YMFM(より速く)"
+
+msgid "SAASound (more accurate)"
+msgstr ""
+
+msgid "Legacy"
+msgstr ""
 
 msgid "FM Radio Stations"
 msgstr ""
@@ -832,37 +847,37 @@ msgstr "MKE/Panasonic インターフェース (Creative)"
 msgid "IDE controller"
 msgstr "IDEコントローラ"
 
-msgid "IDE Controller (Dual-Channel)"
+msgid "IDE controller (dual-channel)"
 msgstr "IDE コントローラ (デュアルチャネル)"
 
-msgid "PC/AT IDE Controller"
+msgid "PC/AT IDE controller"
 msgstr "PC/AT IDE コントローラ"
 
-msgid "PC/AT IDE Controller (Dual-Channel)"
+msgid "PC/AT IDE controller (dual-channel)"
 msgstr "PC/AT IDE コントローラ (デュアルチャネル)"
 
-msgid "PC/AT XTIDE (Primary Only)"
+msgid "PC/AT XTIDE (primary only)"
 msgstr "PC/AT XTIDE (プライマリのみ)"
 
-msgid "PS/2 AT XTIDE (1.1.5) (Primary Only)"
+msgid "PS/2 AT XTIDE (1.1.5) (primary only)"
 msgstr "PS/2 AT XTIDE (1.1.5) (プライマリのみ)"
 
-msgid "CMD PCI-0646 (Tertiary and Quaternary)"
+msgid "CMD PCI-0646 (tertiary and quaternary)"
 msgstr "CMD PCI-0646 (第三級および第四級)"
 
-msgid "CMD PCI-0648 (Tertiary and Quaternary)"
+msgid "CMD PCI-0648 (tertiary and quaternary)"
 msgstr "CMD PCI-0648 (第三級および第四級)"
 
-msgid "CMD PCI-0649 (Tertiary and Quaternary)"
+msgid "CMD PCI-0649 (tertiary and quaternary)"
 msgstr "CMD PCI-0649 (第三級および第四級)"
 
-msgid "McIDE Controller"
+msgid "McIDE controller"
 msgstr "McIDE コントローラ"
 
-msgid "Tertiary IDE Controller"
+msgid "Tertiary IDE controller"
 msgstr "第三IDEコントローラー"
 
-msgid "Quaternary IDE Controller"
+msgid "Quaternary IDE controller"
 msgstr "第四IDEコントローラー"
 
 msgid "Hard disk controllers"
@@ -1692,6 +1707,9 @@ msgid "Initialize memory switch on boot (SW3)"
 msgstr ""
 
 msgid "Onboard 26K sound (SW7)"
+msgstr ""
+
+msgid "Onboard: %1"
 msgstr ""
 
 msgid "Floppy port switching (SW3-1)"
@@ -3050,6 +3068,27 @@ msgstr "サラウンドモジュール"
 msgid "SB Address"
 msgstr "SBアドレス"
 
+msgid "SB Address (SW1-3)"
+msgstr ""
+
+msgid "SB IRQ (SW4-5)"
+msgstr ""
+
+msgid "Initial DMA"
+msgstr ""
+
+msgid "Enable OPN (SW6, JP4/JP5)"
+msgstr ""
+
+msgid "OPN Address (SW7)"
+msgstr ""
+
+msgid "OPN IRQ (SW8-9)"
+msgstr ""
+
+msgid "Enable ASP (JP2/JP3)"
+msgstr ""
+
 msgid "Adlib Address"
 msgstr "Adlibアドレス"
 
@@ -4091,6 +4130,15 @@ msgstr "音声出力デバイス:"
 
 msgid "System Default"
 msgstr "システム既定値"
+
+msgid "Resampler:"
+msgstr ""
+
+msgid "fastest, lowest quality"
+msgstr ""
+
+msgid "slowest, best quality"
+msgstr ""
 
 msgid "Unable to open image or folder \"%s\"."
 msgstr "画像またはフォルダ「%s」を開けません。"
@@ -6010,9 +6058,6 @@ msgstr ""
 msgid "0% (black)"
 msgstr ""
 
-msgid "OpenAL Soft on %1"
-msgstr ""
-
 msgid "Hardware Monitor"
 msgstr ""
 
@@ -6049,27 +6094,6 @@ msgstr ""
 msgid "Channel 3 (COM3) bit rate"
 msgstr ""
 
-msgid "INT0 (IRQ 3)"
-msgstr ""
-
-msgid "INT1 (IRQ 5)"
-msgstr ""
-
-msgid "INT2 (IRQ 6)"
-msgstr ""
-
-msgid "INT3 (IRQ 9)"
-msgstr ""
-
-msgid "INT41 (IRQ 10)"
-msgstr ""
-
-msgid "INT5 (IRQ 12)"
-msgstr ""
-
-msgid "INT6 (IRQ 13)"
-msgstr ""
-
 msgid "75 bps"
 msgstr ""
 
@@ -6099,3 +6123,9 @@ msgstr ""
 
 msgid "38400 bps"
 msgstr ""
+
+msgid "PC-98 Window Accelerator Board"
+msgstr ""
+
+msgid "NEC Window Accelerator Board B3 (PC-9801-96)"
+msgstr "NEC ウィンドウアクセラレータボードB3 (PC-9801-96)"
